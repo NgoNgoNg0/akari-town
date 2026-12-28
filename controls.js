@@ -1,0 +1,15 @@
+// 歩く操作: 指 (左で移動、右で見回す)、キーボードとマウス
+export class Controls{
+  constructor(el,ui){ this.el=el; this.keys=new Set(); this.yaw=0; this.pitch=0; this.mv=[0,0]; this.run=false; this.jump=false; this.on=false; this.t={}; this.stick=ui.stick; this.knob=ui.knob; this.sens=1; this.pd=[0,0,0]; this.touch=matchMedia('(pointer:coarse)').matches;
+    const mv=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight']);
+    addEventListener('keydown',e=>{ if(!this.on) return; if(mv.has(e.code)) e.preventDefault(); this.keys.add(e.code); }); addEventListener('keyup',e=>this.keys.delete(e.code)); addEventListener('blur',()=>this.keys.clear());
+    el.addEventListener('contextmenu',e=>e.preventDefault());
+    el.addEventListener('pointerdown',e=>{ if(!this.on) return; if(e.pointerType==='mouse'){ if(document.pointerLockElement!==el){ try{ const p=el.requestPointerLock?.(); p?.catch?.(()=>{}); }catch{} } this.drag=[e.clientX,e.clientY]; try{ el.setPointerCapture(e.pointerId); }catch{} return; }
+      e.preventDefault(); const left=e.clientX<innerWidth*.45; if(left&&this.t.m===undefined){ this.t.m=e.pointerId; this.o=[e.clientX,e.clientY]; const now=performance.now(); this.run=now-(this.tl??0)<320; this.tl=now; this.stick.style.cssText=`left:${e.clientX}px;top:${e.clientY}px;opacity:1`; this.knob.style.transform='translate(-50%,-50%)'; } else if(this.t.l===undefined){ this.t.l=e.pointerId; this.p=[e.clientX,e.clientY]; } try{ el.setPointerCapture(e.pointerId); }catch{} });
+    el.addEventListener('pointermove',e=>{ if(!this.on) return; if(e.pointerType==='mouse'){ if(document.pointerLockElement===el) this.look(e.movementX,e.movementY,.0021); else if(this.drag&&e.buttons){ this.look(e.clientX-this.drag[0],e.clientY-this.drag[1],.0032); this.drag=[e.clientX,e.clientY]; } return; }
+      if(e.pointerId===this.t.m){ let x=e.clientX-this.o[0],y=e.clientY-this.o[1]; const l=Math.hypot(x,y),R=52; if(l>R){ x*=R/l; y*=R/l; } this.mv=[x/R,y/R]; this.knob.style.transform=`translate(calc(-50% + ${x}px),calc(-50% + ${y}px))`; }
+      else if(e.pointerId===this.t.l){ this.look(e.clientX-this.p[0],e.clientY-this.p[1],.0052); this.p=[e.clientX,e.clientY]; } });
+    const up=e=>{ if(e.pointerId===this.t.m){ this.t.m=undefined; this.mv=[0,0]; this.run=false; this.stick.style.opacity=0; } if(e.pointerId===this.t.l) this.t.l=undefined; this.drag=null; }; el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up); }
+  look(dx,dy,k){ dx=Math.max(-150,Math.min(150,dx)); dy=Math.max(-150,Math.min(150,dy)); this.yaw-=dx*k*this.sens; this.pitch=Math.max(-1.45,Math.min(1.45,this.pitch-dy*k*this.sens)); }
+  read(){ const k=this.keys,h=(...a)=>a.some(x=>k.has(x))?1:0; let x=h('KeyD','ArrowRight')-h('KeyA','ArrowLeft')+this.mv[0]+this.pd[0], y=h('KeyW','ArrowUp')-h('KeyS','ArrowDown')-this.mv[1]-this.pd[1]; const l=Math.hypot(x,y); if(l>1){ x/=l; y/=l; } return {x,y,run:this.run||!!this.pd[2]||h('ShiftLeft','ShiftRight')>0,jump:h('Space')>0}; }
+}
